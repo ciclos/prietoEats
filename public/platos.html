@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrietoEats - Gestión de Platos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">PrietoEats</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div id="navbarNav" class="collapse navbar-collapse">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/platos">Platos</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/ofertas">Ofertas</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        <div class="container my-5">
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <h1>Menú de Platos</h1>
+                </div>
+                <div class="col-md-6 text-end">
+                    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalAgregarPlato">+ Agregar Plato</button>
+                    <a class="btn btn-danger ms-2" href="/logout">Logout</a>
+                </div>
+            </div>
+
+            <div id="platos-container">
+                <!-- Platos se cargarán aquí -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal para agregar plato -->
+    <div id="modalAgregarPlato" class="modal fade" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Agregar Nuevo Plato</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formAgregarPlato" enctype="multipart/form-data">
+                        <div class="mb-3">
+                            <label class="form-label" for="modalNombre">Nombre del Plato *</label>
+                            <input class="form-control" id="modalNombre" type="text" name="nombre" required placeholder="Ej: Paella Valenciana">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="modalDescripcion">Descripción *</label>
+                            <textarea class="form-control" id="modalDescripcion" name="descripcion" rows="3" required placeholder="Describe los ingredientes y preparación"></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="modalPrecio">Precio ($) *</label>
+                            <input class="form-control" id="modalPrecio" type="number" name="precio" step="0.01" min="0" required placeholder="Ej: 25.50">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="modalFoto">Foto del Plato</label>
+                            <input class="form-control" id="modalFoto" type="file" name="foto" accept="image/*">
+                            <small class="text-muted">Formatos: JPG, PNG, GIF, WebP</small>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="btnGuardarPlato">Guardar Plato</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de confirmación después de crear plato -->
+    <div id="modalConfirmacionPlato" class="modal fade" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">¡Plato Creado Exitosamente!</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-4">El plato se ha creado correctamente. ¿Qué deseas hacer ahora?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" id="btnAgregarOtroplato">+ Agregar Otro Plato</button>
+                    <button type="button" class="btn btn-success" id="btnCrearOferta">Crear Oferta</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-dark text-white text-center py-4 mt-5">
+        <p>&copy; 2026 PrietoEats. Todos los derechos reservados.</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Cargar platos al iniciar
+        document.addEventListener('DOMContentLoaded', async function() {
+            cargarPlatos();
+        });
+
+        async function cargarPlatos() {
+            try {
+                const response = await fetch('/api/platos');
+                const platos = await response.json();
+                
+                const container = document.getElementById('platos-container');
+                
+                if (platos.length === 0) {
+                    container.innerHTML = `
+                        <div class="alert alert-info">
+                            <p>No hay platos registrados.</p>
+                            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalAgregarPlato">Agrega el primer plato aquí.</button>
+                        </div>
+                    `;
+                } else {
+                    let html = '<div class="row g-4">';
+                    
+                    platos.forEach(dish => {
+                        html += `
+                            <div class="col-md-6 col-lg-4">
+                                <div class="card h-100 shadow-sm">
+                                    <img class="card-img-top" src="${dish.foto}" alt="${dish.nombre}" style="height: 250px; object-fit: cover;">
+                                    <div class="card-body">
+                                        <h5 class="card-title">${dish.nombre}</h5>
+                                        <p class="card-text">${dish.descripcion}</p>
+                                        <p class="card-text fw-bold">
+                                            <span class="badge bg-success">$${dish.precio.toFixed(2)}</span>
+                                        </p>
+                                    </div>
+                                    <div class="card-footer bg-white border-top">
+                                        <a class="btn btn-warning btn-sm w-100" href="/editar/${dish.id}">Editar</a>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    html += '</div>';
+                    container.innerHTML = html;
+                }
+            } catch (error) {
+                console.error('Error cargando platos:', error);
+            }
+        }
+
+        document.getElementById('btnGuardarPlato').addEventListener('click', async function() {
+            const form = document.getElementById('formAgregarPlato');
+            const formData = new FormData(form);
+            
+            if (!formData.get('nombre') || !formData.get('descripcion') || !formData.get('precio')) {
+                alert('Por favor completa todos los campos requeridos');
+                return;
+            }
+
+            try {
+                const response = await fetch('/agregar-plato', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    form.reset();
+                    const modalAgregar = bootstrap.Modal.getInstance(document.getElementById('modalAgregarPlato'));
+                    modalAgregar.hide();
+                    
+                    setTimeout(() => {
+                        const modalConfirmacion = new bootstrap.Modal(document.getElementById('modalConfirmacionPlato'));
+                        modalConfirmacion.show();
+                    }, 300);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al crear el plato');
+            }
+        });
+
+        document.getElementById('btnAgregarOtroplato').addEventListener('click', function() {
+            const modalConfirmacion = bootstrap.Modal.getInstance(document.getElementById('modalConfirmacionPlato'));
+            modalConfirmacion.hide();
+            
+            setTimeout(() => {
+                const modalAgregar = new bootstrap.Modal(document.getElementById('modalAgregarPlato'));
+                modalAgregar.show();
+            }, 300);
+        });
+
+        document.getElementById('btnCrearOferta').addEventListener('click', function() {
+            window.location.href = '/crear-oferta-visual';
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrietoEats - Ofertas de la Semana</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">PrietoEats</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div id="navbarNav" class="collapse navbar-collapse">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/login">Acceso Cocinero</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        <div class="container my-5">
+            <div class="row mb-5">
+                <div class="col-12 text-center">
+                    <h1 class="display-4">Bienvenido a PrietoEats</h1>
+                    <p class="lead">Descubre nuestras deliciosas ofertas de la semana</p>
+                </div>
+            </div>
+
+            <div id="ofertas-container">
+                <!-- Ofertas se cargarán aquí con JavaScript -->
+            </div>
+        </div>
+    </main>
+
+    <footer class="bg-dark text-white text-center py-4 mt-5">
+        <p>&copy; 2026 PrietoEats. Todos los derechos reservados.</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Cargar ofertas al iniciar
+        document.addEventListener('DOMContentLoaded', async function() {
+            try {
+                const response = await fetch('/api/ofertas');
+                const listaOfertas = await response.json();
+                
+                const container = document.getElementById('ofertas-container');
+                
+                if (listaOfertas.length === 0) {
+                    container.innerHTML = `
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="alert alert-info text-center">
+                                    <h4>No hay ofertas disponibles esta semana</h4>
+                                    <p>Vuelve pronto para ver nuestras promociones</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    let html = '<div class="row g-4">';
+                    
+                    listaOfertas.forEach(offer => {
+                        html += `
+                            <div class="col-md-6 col-lg-4">
+                                <div class="card h-100 shadow-sm border-warning">
+                                    <div class="card-header bg-warning text-dark">
+                                        <h5 class="mb-0">${offer.nombre}</h5>
+                                        <small>Descuento: ${offer.descuento}%</small>
+                                    </div>
+                                    <div class="card-body">
+                                        ${offer.descripcion ? `<p class="card-text">${offer.descripcion}</p>` : ''}
+                                        <h6 class="mb-3">Platos incluidos:</h6>
+                                        <div class="list-group list-group-sm">
+        `;
+                        
+                        offer.platos.forEach(item => {
+                            html += `
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span>
+                                            <strong>${item.nombre}</strong><br>
+                                            <small class="text-muted">Precio original: $${item.precioOriginal.toFixed(2)}</small>
+                                        </span>
+                                        <span>
+                                            <strong class="text-success">$${item.precioConDescuento.toFixed(2)}</strong><br>
+                                            <small class="badge bg-success">Ahorras: $${(item.precioOriginal - item.precioConDescuento).toFixed(2)}</small>
+                                        </span>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        
+                        html += `
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    html += '</div>';
+                    container.innerHTML = html;
+                }
+            } catch (error) {
+                console.error('Error cargando ofertas:', error);
+            }
+        });
+    </script>
+</body>
+</html>

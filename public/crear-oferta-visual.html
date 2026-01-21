@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrietoEats - Crear Oferta Visual</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">PrietoEats</a>
+        </div>
+    </nav>
+
+    <main>
+        <div class="container-fluid my-4">
+            <div class="row mb-3">
+                <div class="col-12">
+                    <h1>Crear Oferta - Constructor Visual</h1>
+                    <a class="btn btn-secondary" href="/ofertas">← Volver</a>
+                </div>
+            </div>
+
+            <div class="row g-3 h-100">
+                <!-- Columna izquierda: Platos disponibles -->
+                <div class="col-md-6">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-header bg-primary text-white">
+                            <h5 class="mb-0">Platos Disponibles</h5>
+                        </div>
+                        <div class="card-body" id="platos-disponibles" style="overflow-y: auto; max-height: 600px;">
+                            <!-- Platos se cargarán aquí -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Columna derecha: Construcción de oferta -->
+                <div class="col-md-6">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-header bg-success text-white">
+                            <h5 class="mb-0">Configuración de la Oferta</h5>
+                        </div>
+                        <div class="card-body">
+                            <!-- Sección de información de la oferta -->
+                            <div class="mb-4">
+                                <label class="form-label" for="nombreOferta">Nombre de la Oferta *</label>
+                                <input class="form-control" id="nombreOferta" type="text" placeholder="Ej: Menú del Día">
+
+                                <label class="form-label mt-3" for="descripcionOferta">Descripción</label>
+                                <textarea class="form-control" id="descripcionOferta" rows="2" placeholder="Describe la oferta"></textarea>
+
+                                <label class="form-label mt-3" for="descuentoOferta">Descuento (%) *</label>
+                                <input class="form-control" id="descuentoOferta" type="number" step="0.1" min="0" max="100" placeholder="20">
+                            </div>
+
+                            <hr>
+
+                            <!-- Sección de platos arrastrados -->
+                            <label class="form-label">Platos en la Oferta</label>
+                            <div id="dropZone" class="border border-2 border-success rounded p-4" style="min-height: 250px; background-color: #f0f9f0; overflow-y: auto; max-height: 300px;">
+                                <p class="text-muted text-center">↓ Arrastra platos aquí</p>
+                            </div>
+
+                            <!-- Resumen -->
+                            <div class="mt-4 p-3 bg-light rounded">
+                                <div class="row">
+                                    <div class="col-6">
+                                        <strong>Platos Agregados:</strong>
+                                        <p id="cantidadPlatos" class="mb-0 fs-5">0</p>
+                                    </div>
+                                    <div class="col-6">
+                                        <strong>Precio Total:</strong>
+                                        <p id="precioTotal" class="mb-0 fs-5">$0.00</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Botones de acción -->
+                            <div class="mt-4 d-flex gap-2">
+                                <button class="btn btn-success flex-grow-1" id="btnCrearOfertaVisual">Crear Oferta</button>
+                                <button class="btn btn-outline-danger" id="btnLimpiar">Limpiar Todo</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="bg-dark text-white text-center py-4 mt-5">
+        <p>&copy; 2026 PrietoEats. Todos los derechos reservados.</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let platosEnOferta = [];
+
+        // Cargar platos disponibles
+        document.addEventListener('DOMContentLoaded', async function() {
+            await cargarPlatosDisponibles();
+        });
+
+        async function cargarPlatosDisponibles() {
+            try {
+                const response = await fetch('/api/platos');
+                const platos = await response.json();
+                
+                const container = document.getElementById('platos-disponibles');
+                let html = '';
+                
+                if (platos.length === 0) {
+                    html = '<div class="alert alert-info">No hay platos disponibles</div>';
+                } else {
+                    platos.forEach(dish => {
+                        html += `
+                            <div class="card mb-3 draggable-plato" draggable="true" data-id="${dish.id}" data-nombre="${dish.nombre}" data-precio="${dish.precio}">
+                                <div class="card-body p-3">
+                                    <div class="d-flex gap-2">
+                                        <img src="${dish.foto}" alt="${dish.nombre}" style="width: 80px; height: 80px; object-fit: cover; border-radius: 8px;">
+                                        <div class="flex-grow-1">
+                                            <h6 class="mb-1">${dish.nombre}</h6>
+                                            <p class="mb-0 small text-muted">${dish.descripcion}</p>
+                                            <p class="mb-0 fw-bold text-success">$${dish.precio.toFixed(2)}</p>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted d-block mt-2">↓ Arrastra hacia la derecha</small>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                
+                container.innerHTML = html;
+                configDragAndDrop();
+            } catch (error) {
+                console.error('Error cargando platos:', error);
+            }
+        }
+
+        function configDragAndDrop() {
+            const draggablePlatos = document.querySelectorAll('.draggable-plato');
+            const dropZone = document.getElementById('dropZone');
+
+            draggablePlatos.forEach(plato => {
+                plato.addEventListener('dragstart', function(e) {
+                    e.dataTransfer.effectAllowed = 'copy';
+                    e.dataTransfer.setData('application/json', JSON.stringify({
+                        id: this.dataset.id,
+                        nombre: this.dataset.nombre,
+                        precio: parseFloat(this.dataset.precio)
+                    }));
+                });
+            });
+
+            dropZone.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'copy';
+                this.style.backgroundColor = '#e8f5e9';
+                this.style.borderColor = '#4caf50';
+            });
+
+            dropZone.addEventListener('dragleave', function(e) {
+                this.style.backgroundColor = '#f0f9f0';
+                this.style.borderColor = '#4caf50';
+            });
+
+            dropZone.addEventListener('drop', function(e) {
+                e.preventDefault();
+                this.style.backgroundColor = '#f0f9f0';
+                this.style.borderColor = '#4caf50';
+                
+                const platoData = JSON.parse(e.dataTransfer.getData('application/json'));
+                agregarPlatoAOferta(platoData);
+            });
+        }
+
+        function agregarPlatoAOferta(plato) {
+            if (platosEnOferta.find(p => p.id === plato.id)) {
+                alert('Este plato ya está en la oferta');
+                return;
+            }
+
+            platosEnOferta.push(plato);
+            renderizarPlatosEnOferta();
+        }
+
+        function renderizarPlatosEnOferta() {
+            const dropZone = document.getElementById('dropZone');
+            const items = dropZone.querySelectorAll('.plato-oferta');
+            if (dropZone.querySelector('p')) {
+                dropZone.querySelector('p').remove();
+            }
+
+            dropZone.innerHTML = '';
+            
+            if (platosEnOferta.length === 0) {
+                dropZone.innerHTML = '<p class="text-muted text-center">↓ Arrastra platos aquí</p>';
+            } else {
+                platosEnOferta.forEach((plato, index) => {
+                    const platoDiv = document.createElement('div');
+                    platoDiv.className = 'card mb-2 plato-oferta';
+                    platoDiv.innerHTML = `
+                        <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>${plato.nombre}</strong><br>
+                                <small class="text-muted">$${plato.precio.toFixed(2)}</small>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-danger" onclick="eliminarPlatoDeOferta(${index})">✕</button>
+                        </div>
+                    `;
+                    dropZone.appendChild(platoDiv);
+                });
+            }
+
+            actualizarResumen();
+        }
+
+        function eliminarPlatoDeOferta(index) {
+            platosEnOferta.splice(index, 1);
+            renderizarPlatosEnOferta();
+        }
+
+        function actualizarResumen() {
+            document.getElementById('cantidadPlatos').textContent = platosEnOferta.length;
+            
+            const precioTotal = platosEnOferta.reduce((sum, plato) => sum + plato.precio, 0);
+            document.getElementById('precioTotal').textContent = `$${precioTotal.toFixed(2)}`;
+        }
+
+        document.getElementById('btnLimpiar').addEventListener('click', function() {
+            platosEnOferta = [];
+            document.getElementById('nombreOferta').value = '';
+            document.getElementById('descripcionOferta').value = '';
+            document.getElementById('descuentoOferta').value = '';
+            renderizarPlatosEnOferta();
+        });
+
+        document.getElementById('btnCrearOfertaVisual').addEventListener('click', async function() {
+            const nombre = document.getElementById('nombreOferta').value.trim();
+            const descripcion = document.getElementById('descripcionOferta').value.trim();
+            const descuento = document.getElementById('descuentoOferta').value;
+
+            if (!nombre) {
+                alert('Por favor ingresa el nombre de la oferta');
+                return;
+            }
+
+            if (!descuento || descuento <= 0) {
+                alert('Por favor ingresa un descuento válido');
+                return;
+            }
+
+            if (platosEnOferta.length === 0) {
+                alert('Por favor agrega al menos un plato a la oferta');
+                return;
+            }
+
+            const platoIds = platosEnOferta.map(p => p.id);
+
+            try {
+                const response = await fetch('/crear-oferta', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        nombre,
+                        descripcion,
+                        descuento,
+                        platoIds
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('¡Oferta creada exitosamente!');
+                    window.location.href = '/ofertas';
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al crear la oferta');
+            }
+        });
+    </script>
+</body>
+</html>
