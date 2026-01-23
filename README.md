@@ -1,14 +1,15 @@
 # PrietoEats - Aplicación de Reserva de Platos
 
-Aplicación web para registrar y gestionar platos de un restaurante. Construida con Express.js, Pug y Bootstrap 5.
+Aplicación web para registrar y gestionar platos y ofertas de un restaurante. Construida con Express.js, SQLite, HTML5 y Bootstrap 5.
 
 ## Características
 
 ✅ Registrar platos con nombre, descripción, precio y foto
-✅ Ver lista de todos los platos disponibles
-✅ Ver detalles de cada plato
-✅ Editar platos existentes
-✅ Eliminar platos
+✅ Gestión de ofertas con descuentos
+✅ Constructor visual drag-and-drop para ofertas
+✅ Autenticación de chefs
+✅ Base de datos SQLite con persistencia
+✅ Editar y eliminar platos
 ✅ Interfaz responsiva con Bootstrap 5
 ✅ Subida de imágenes
 
@@ -16,6 +17,7 @@ Aplicación web para registrar y gestionar platos de un restaurante. Construida 
 
 - Node.js (v14 o superior)
 - npm
+- SQLite3 (incluido en la dependencia npm sqlite3)
 
 ## Instalación
 
@@ -34,6 +36,8 @@ Aplicación web para registrar y gestionar platos de un restaurante. Construida 
    ```bash
    mkdir -p public/uploads
    ```
+
+La base de datos SQLite se creará automáticamente en `database.db`
 
 ## Uso
 

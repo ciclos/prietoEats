@@ -3,8 +3,53 @@ const path = require('path');
 const multer = require('multer');
 const bodyParser = require('body-parser');
 const session = require('express-session');
+const sqlite3 = require('sqlite3').verbose();
 
 const app = express();
+
+// Configuración de Base de Datos SQLite
+const db = new sqlite3.Database('./database.db', (err) => {
+  if (err) console.error('Error al conectar a SQLite:', err);
+  else console.log('Conectado a SQLite');
+});
+
+// Crear tablas si no existen
+db.serialize(() => {
+  db.run(`CREATE TABLE IF NOT EXISTS usuarios (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario TEXT UNIQUE,
+    password TEXT,
+    rol TEXT
+  )`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS platos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT,
+    descripcion TEXT,
+    precio REAL,
+    foto TEXT
+  )`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS ofertas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT,
+    descripcion TEXT,
+    descuento REAL,
+    precioTotal REAL,
+    precioTotalSinDescuento REAL
+  )`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS ofertas_platos (
+    oferta_id INTEGER,
+    plato_id INTEGER,
+    FOREIGN KEY(oferta_id) REFERENCES ofertas(id),
+    FOREIGN KEY(plato_id) REFERENCES platos(id)
+  )`);
+
+  // Insertar usuarios por defecto si no existen
+  db.run(`INSERT OR IGNORE INTO usuarios (usuario, password, rol) VALUES ('cocinero', '123456', 'cocinero')`);
+  db.run(`INSERT OR IGNORE INTO usuarios (usuario, password, rol) VALUES ('admin', 'admin123', 'admin')`);
+});
 
 // Configuración de vistas - Usar HTML directamente
 app.set('view engine', 'html');
@@ -87,17 +132,16 @@ let platos = [
     foto: 'https://images.pexels.com/photos/2098143/pexels-photo-2098143.jpeg?auto=compress&cs=tinysrgb&w=400'
   }
 ];
-let idCounter = 7;
 
-// Base de datos de ofertas
-let ofertas = [];
-let ofertaIdCounter = 1;
-
-// Base de datos de usuarios
-const usuarios = [
-  { id: 1, usuario: 'cocinero', password: '123456', rol: 'cocinero' },
-  { id: 2, usuario: 'admin', password: 'admin123', rol: 'admin' }
-];
+// Insertar platos de ejemplo en la BD si no existen
+platos_ejemplo.forEach(plato => {
+  db.run(`INSERT OR IGNORE INTO platos (id, nombre, descripcion, precio, foto) VALUES (?, ?, ?, ?, ?)`,
+    [plato.id, plato.nombre, plato.descripcion, plato.precio, plato.foto],
+    (err) => {
+      if (err) console.error('Error insertando plato:', err);
+    }
+  );
+});
 
 // Middleware de autenticación
 const verificarSesion = (req, res, next) => {
@@ -156,41 +200,46 @@ app.get('/login', (req, res) => {
 
 app.post('/login', (req, res) => {
   const { usuario, password } = req.body;
-  const user = usuarios.find(u => u.usuario === usuario && u.password === password);
-
-  if (user) {
-    req.session.usuario = user.usuario;
-    req.session.rol = user.rol;
-    res.redirect('/platos');
-  } else {
-    res.status(401).send(`
-      <!DOCTYPE html>
-      <html lang="es">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Error - Acceso Denegado</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-      </head>
-      <body class="bg-light">
-        <div class="container">
-          <div class="row justify-content-center my-5">
-            <div class="col-md-5">
-              <div class="card shadow-lg">
-                <div class="card-body p-5 text-center">
-                  <h2>Error</h2>
-                  <p class="text-danger">Usuario o contraseña incorrectos</p>
-                  <a class="btn btn-primary" href="/login">Volver al Login</a>
+  
+  db.get('SELECT * FROM usuarios WHERE usuario = ? AND password = ?', [usuario, password], (err, row) => {
+    if (err) {
+      return res.status(500).send('Error en servidor');
+    }
+    
+    if (row) {
+      req.session.usuario = row.usuario;
+      req.session.rol = row.rol;
+      res.redirect('/platos');
+    } else {
+      res.status(401).send(`
+        <!DOCTYPE html>
+        <html lang="es">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Error - Acceso Denegado</title>
+          <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+        </head>
+        <body class="bg-light">
+          <div class="container">
+            <div class="row justify-content-center my-5">
+              <div class="col-md-5">
+                <div class="card shadow-lg">
+                  <div class="card-body p-5 text-center">
+                    <h2>Error</h2>
+                    <p class="text-danger">Usuario o contraseña incorrectos</p>
+                    <a class="btn btn-primary" href="/login">Volver al Login</a>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-      </body>
-      </html>
-    `);
-  }
+          <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+        </body>
+        </html>
+      `);
+    }
+  });
 });
 
 app.get('/logout', (req, res) => {
@@ -220,78 +269,102 @@ app.post('/agregar-plato', verificarCocinero, upload.single('foto'), (req, res) 
     });
   }
 
-  const plato = {
-    id: idCounter++,
-    nombre,
-    descripcion,
-    precio: parseFloat(precio),
-    foto
-  };
+  db.run('INSERT INTO platos (nombre, descripcion, precio, foto) VALUES (?, ?, ?, ?)',
+    [nombre, descripcion, parseFloat(precio), foto],
+    function(err) {
+      if (err) {
+        return res.status(500).json({ success: false, error: 'Error al guardar plato' });
+      }
+      
+      const plato = {
+        id: this.lastID,
+        nombre,
+        descripcion,
+        precio: parseFloat(precio),
+        foto
+      };
 
-  platos.push(plato);
-  res.json({ 
-    success: true, 
-    message: 'Plato creado exitosamente',
-    plato 
-  });
+      res.json({ 
+        success: true, 
+        message: 'Plato creado exitosamente',
+        plato 
+      });
+    }
+  );
 });
 
 // Página de detalles del plato - Devuelve JSON
 app.get('/plato/:id', (req, res) => {
-  const plato = platos.find(p => p.id === parseInt(req.params.id));
-  
-  if (!plato) {
-    return res.status(404).json({ 
-      success: false,
-      error: 'Plato no encontrado' 
-    });
-  }
-
-  res.json(plato);
+  db.get('SELECT * FROM platos WHERE id = ?', [req.params.id], (err, row) => {
+    if (err || !row) {
+      return res.status(404).json({ 
+        success: false,
+        error: 'Plato no encontrado' 
+      });
+    }
+    res.json(row);
+  });
 });
 
 // Eliminar plato
 app.post('/eliminar/:id', (req, res) => {
-  platos = platos.filter(p => p.id !== parseInt(req.params.id));
-  res.redirect('/');
+  db.run('DELETE FROM platos WHERE id = ?', [req.params.id], (err) => {
+    if (err) {
+      return res.status(500).json({ success: false, error: 'Error al eliminar' });
+    }
+    res.redirect('/');
+  });
 });
 
 // Editar plato - GET devuelve JSON del plato
 app.get('/editar/:id', verificarCocinero, (req, res) => {
-  const plato = platos.find(p => p.id === parseInt(req.params.id));
-  
-  if (!plato) {
-    return res.status(404).json({ 
-      success: false,
-      error: 'Plato no encontrado' 
-    });
-  }
-
-  res.json(plato);
+  db.get('SELECT * FROM platos WHERE id = ?', [req.params.id], (err, row) => {
+    if (err || !row) {
+      return res.status(404).json({ 
+        success: false,
+        error: 'Plato no encontrado' 
+      });
+    }
+    res.json(row);
+  });
 });
 
 app.post('/editar/:id', verificarCocinero, upload.single('foto'), (req, res) => {
-  const plato = platos.find(p => p.id === parseInt(req.params.id));
-  
-  if (!plato) {
-    return res.status(404).json({ 
-      success: false,
-      error: 'Plato no encontrado' 
-    });
-  }
+  db.get('SELECT * FROM platos WHERE id = ?', [req.params.id], (err, row) => {
+    if (err || !row) {
+      return res.status(404).json({ 
+        success: false,
+        error: 'Plato no encontrado' 
+      });
+    }
 
-  plato.nombre = req.body.nombre || plato.nombre;
-  plato.descripcion = req.body.descripcion || plato.descripcion;
-  plato.precio = parseFloat(req.body.precio) || plato.precio;
-  
-  if (req.file) {
-    plato.foto = `/uploads/${req.file.filename}`;
-  }
+    const nombre = req.body.nombre || row.nombre;
+    const descripcion = req.body.descripcion || row.descripcion;
+    const precio = parseFloat(req.body.precio) || row.precio;
+    const foto = req.file ? `/uploads/${req.file.filename}` : row.foto;
 
-  res.json({ 
-    success: true, 
-    message: 'Plato actualizado exitosamente',
-    plato 
+    db.run('UPDATE platos SET nombre = ?, descripcion = ?, precio = ?, foto = ? WHERE id = ?',
+      [nombre, descripcion, precio, foto, req.params.id],
+      function(err) {
+        if (err) {
+          return res.status(500).json({ success: false, error: 'Error al actualizar' });
+        }
+
+        const plato = {
+          id: parseInt(req.params.id),
+          nombre,
+          descripcion,
+          precio,
+          foto
+        };
+
+        res.json({ 
+          success: true, 
+          message: 'Plato actualizado exitosamente',
+          plato 
+        });
+      }
+    );
   });
 });
 
@@ -318,38 +391,100 @@ app.post('/crear-oferta', verificarCocinero, (req, res) => {
     });
   }
 
-  const oferta = {
-    id: ofertaIdCounter++,
-    nombre,
-    descripcion,
-    descuento: parseFloat(descuento),
-    platos: platosSeleccionados.map(id => {
-      const plato = platos.find(p => p.id === parseInt(id));
-      return plato ? {
-        id: plato.id,
-        nombre: plato.nombre,
-        precioOriginal: plato.precio,
-        precioConDescuento: parseFloat((plato.precio * (1 - descuento / 100)).toFixed(2))
-      } : null;
-    }).filter(p => p !== null)
-  };
+  // Obtener info de platos
+  const placeholders = platosSeleccionados.map(() => '?').join(',');
+  db.all(`SELECT * FROM platos WHERE id IN (${placeholders})`, platosSeleccionados, (err, rows) => {
+    if (err) {
+      return res.status(500).json({ success: false, error: 'Error al obtener platos' });
+    }
 
-  ofertas.push(oferta);
-  res.json({ 
-    success: true, 
-    message: 'Oferta creada exitosamente',
-    oferta 
+    const precioTotal = rows.reduce((sum, p) => sum + p.precio, 0);
+    const precioTotalSinDescuento = precioTotal;
+    const precioConDescuento = parseFloat((precioTotal * (1 - descuento / 100)).toFixed(2));
+
+    db.run(
+      'INSERT INTO ofertas (nombre, descripcion, descuento, precioTotal, precioTotalSinDescuento) VALUES (?, ?, ?, ?, ?)',
+      [nombre, descripcion, parseFloat(descuento), precioConDescuento, precioTotalSinDescuento],
+      function(err) {
+        if (err) {
+          return res.status(500).json({ success: false, error: 'Error al crear oferta' });
+        }
+
+        const ofertaId = this.lastID;
+
+        // Insertar relación oferta-platos
+        let insertadas = 0;
+        platosSeleccionados.forEach(platoId => {
+          db.run('INSERT INTO ofertas_platos (oferta_id, plato_id) VALUES (?, ?)',
+            [ofertaId, platoId],
+            (err) => {
+              insertadas++;
+              if (insertadas === platosSeleccionados.length) {
+                const oferta = {
+                  id: ofertaId,
+                  nombre,
+                  descripcion,
+                  descuento: parseFloat(descuento),
+                  platosIncluidos: rows.map(p => ({
+                    id: p.id,
+                    nombre: p.nombre,
+                    precioOriginal: p.precio,
+                    precioConDescuento: parseFloat((p.precio * (1 - descuento / 100)).toFixed(2))
+                  })),
+                  precioTotal: precioConDescuento,
+                  precioTotalSinDescuento
+                };
+
+                res.json({ 
+                  success: true, 
+                  message: 'Oferta creada exitosamente',
+                  oferta 
+                });
+              }
+            }
+          );
+        });
+      }
+    );
   });
 });
 
 // Obtener todas las ofertas (para AJAX)
 app.get('/api/ofertas', (req, res) => {
-  res.json(ofertas);
+  db.all('SELECT * FROM ofertas', (err, rows) => {
+    if (err) {
+      return res.status(500).json({ error: 'Error al obtener ofertas' });
+    }
+    
+    // Obtener platos de cada oferta
+    const ofertas = rows || [];
+    let procesadas = 0;
+    
+    ofertas.forEach(oferta => {
+      db.all('SELECT p.* FROM platos p JOIN ofertas_platos op ON p.id = op.plato_id WHERE op.oferta_id = ?',
+        [oferta.id],
+        (err, platosOferta) => {
+          oferta.platosIncluidos = platosOferta || [];
+          procesadas++;
+          if (procesadas === ofertas.length) {
+            res.json(ofertas);
+          }
+        }
+      );
+    });
+    
+    if (ofertas.length === 0) res.json([]);
+  });
 });
 
 // Obtener todos los platos (para AJAX)
 app.get('/api/platos', (req, res) => {
-  res.json(platos);
+  db.all('SELECT * FROM platos', (err, rows) => {
+    if (err) {
+      return res.status(500).json({ error: 'Error al obtener platos' });
+    }
+    res.json(rows || []);
+  });
 });
 
 // Iniciar servidor
